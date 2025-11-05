@@ -162,15 +162,7 @@ BlurEffect::BlurEffect()
         slotScreenAdded(screen);
     }
 
-    // Get wallpaper changed signals
-    if (!QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.plasmashell"),
-                                               QStringLiteral("/PlasmaShell"),
-                                               QStringLiteral("org.kde.PlasmaShell"),
-                                               QStringLiteral("wallpaperChanged"),
-                                               this,
-                                               SLOT(slotWallpaperChanged(uint)))) {
-        qCWarning(KWIN_BLUR) <<"Failed to connect to wallpaperChanged DBus signal.";
-    }
+    updateWallpaperChangedConnection();
 
     m_valid = true;
 }
@@ -183,12 +175,15 @@ BlurEffect::~BlurEffect()
     }
 
     // Disconnect from DBus if connected
-    QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.plasmashell"),
-                                               QStringLiteral("/PlasmaShell"),
-                                               QStringLiteral("org.kde.PlasmaShell"),
-                                               QStringLiteral("wallpaperChanged"),
-                                               this,
-                                               SLOT(slotWallpaperChanged(uint)));
+    if (m_wallpaperChangedConnectionActive)
+    {
+        QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.plasmashell"),
+                                                QStringLiteral("/PlasmaShell"),
+                                                QStringLiteral("org.kde.PlasmaShell"),
+                                                QStringLiteral("wallpaperChanged"),
+                                                this,
+                                                SLOT(slotWallpaperChanged(uint)));
+    }
 }
 
 void BlurEffect::initBlurStrengthValues()
@@ -252,6 +247,7 @@ void BlurEffect::initBlurStrengthValues()
 void BlurEffect::reconfigure(ReconfigureFlags flags)
 {
     m_settings.read();
+    updateWallpaperChangedConnection();
 
     m_iterationCount = blurStrengthValues[m_settings.general.blurStrength].iteration;
     m_offset = blurStrengthValues[m_settings.general.blurStrength].offset;
@@ -347,6 +343,32 @@ bool BlurEffect::hasStaticBlur(EffectWindow *w)
     }
 
     return true;
+}
+
+void BlurEffect::updateWallpaperChangedConnection()
+{
+    const bool shouldBeConnected = m_settings.staticBlur.enable
+                                && m_settings.staticBlur.imageSource == StaticBlurImageSource::DesktopWallpaper;
+
+    if (shouldBeConnected && !m_wallpaperChangedConnectionActive) {
+        m_wallpaperChangedConnectionActive = QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.plasmashell"),
+                                                                                   QStringLiteral("/PlasmaShell"),
+                                                                                   QStringLiteral("org.kde.PlasmaShell"),
+                                                                                   QStringLiteral("wallpaperChanged"),
+                                                                                   this,
+                                                                                   SLOT(slotWallpaperChanged(uint)));
+        if (!m_wallpaperChangedConnectionActive) {
+            qCWarning(KWIN_BLUR) <<"Failed to connect to wallpaperChanged DBus signal.";
+        }
+    } else if (!shouldBeConnected && m_wallpaperChangedConnectionActive) {
+        QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.plasmashell"),
+                                                 QStringLiteral("/PlasmaShell"),
+                                                 QStringLiteral("org.kde.PlasmaShell"),
+                                                 QStringLiteral("wallpaperChanged"),
+                                                 this,
+                                                 SLOT(slotWallpaperChanged(uint)));
+        m_wallpaperChangedConnectionActive = false;
+    }
 }
 
 void BlurEffect::slotWindowAdded(EffectWindow *w)
