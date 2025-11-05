@@ -25,10 +25,12 @@
 #include "wayland/display.h"
 #include "wayland/surface.h"
 
+#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QImage>
 #include <QMatrix4x4>
 #include <QScreen>
+#include <QStringLiteral>
 #include <QTime>
 #include <QTimer>
 #include <QWindow>
@@ -160,6 +162,16 @@ BlurEffect::BlurEffect()
         slotScreenAdded(screen);
     }
 
+    // Get wallpaper changed signals
+    if (!QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.plasmashell"),
+                                               QStringLiteral("/PlasmaShell"),
+                                               QStringLiteral("org.kde.PlasmaShell"),
+                                               QStringLiteral("wallpaperChanged"),
+                                               this,
+                                               SLOT(slotWallpaperChanged(uint)))) {
+        qCWarning(KWIN_BLUR) <<"Failed to connect to wallpaperChanged DBus signal.";
+    }
+
     m_valid = true;
 }
 
@@ -169,6 +181,14 @@ BlurEffect::~BlurEffect()
     if (s_blurManager) {
         s_blurManagerRemoveTimer->start(1000);
     }
+
+    // Disconnect from DBus if connected
+    QDBusConnection::sessionBus().disconnect(QStringLiteral("org.kde.plasmashell"),
+                                               QStringLiteral("/PlasmaShell"),
+                                               QStringLiteral("org.kde.PlasmaShell"),
+                                               QStringLiteral("wallpaperChanged"),
+                                               this,
+                                               SLOT(slotWallpaperChanged(uint)));
 }
 
 void BlurEffect::initBlurStrengthValues()
@@ -432,6 +452,18 @@ void BlurEffect::setupDecorationConnections(EffectWindow *w)
     connect(w->decoration(), &KDecoration3::Decoration::blurRegionChanged, this, [this, w]() {
         updateBlurRegion(w);
     });
+}
+
+void BlurEffect::slotWallpaperChanged(uint screenNum) {
+    const auto screens = effects->screens();
+
+    if (screenNum >= screens.size()) {
+        return;
+    }
+
+    Output *screen = screens.at(screenNum);
+
+    m_staticBlurTextures.erase(screen);
 }
 
 bool BlurEffect::eventFilter(QObject *watched, QEvent *event)

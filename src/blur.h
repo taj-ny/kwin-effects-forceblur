@@ -84,6 +84,9 @@ public Q_SLOTS:
     void slotPropertyNotify(KWin::EffectWindow *w, long atom);
     void setupDecorationConnections(EffectWindow *w);
 
+private Q_SLOTS:
+  void slotWallpaperChanged(uint screenNum);
+
 private:
     void initBlurStrengthValues();
     QRegion blurRegion(EffectWindow *w) const;
