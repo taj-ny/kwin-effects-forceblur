@@ -84,6 +84,9 @@ public Q_SLOTS:
     void slotPropertyNotify(KWin::EffectWindow *w, long atom);
     void setupDecorationConnections(EffectWindow *w);
 
+private Q_SLOTS:
+  void slotWallpaperChanged(uint screenNum);
+
 private:
     void initBlurStrengthValues();
     QRegion blurRegion(EffectWindow *w) const;
@@ -93,6 +96,7 @@ private:
     bool shouldForceBlur(const EffectWindow *w) const;
     void updateBlurRegion(EffectWindow *w, bool geometryChanged = false);
     bool hasStaticBlur(EffectWindow *w);
+    void updateWallpaperChangedConnection();
     QMatrix4x4 colorMatrix(const float &brightness, const float &saturation, const float &contrast) const;
 
     /*
@@ -213,6 +217,7 @@ private:
     QList<BlurValuesStruct> blurStrengthValues;
 
     std::unordered_map<const Output*, std::unique_ptr<GLTexture>> m_staticBlurTextures;
+    bool m_wallpaperChangedConnectionActive = false;
 
     // Windows to blur even when transformed.
     QList<const EffectWindow*> m_blurWhenTransformed;

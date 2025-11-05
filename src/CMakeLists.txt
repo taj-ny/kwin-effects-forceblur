@@ -29,6 +29,7 @@ if(BETTERBLUR_WAYLAND)
         KDecoration3::KDecoration
         KF6::ConfigGui
         KWin::kwin
+        Qt6::DBus
     )
     install(TARGETS forceblur DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)
 endif()
@@ -38,6 +39,7 @@ if(BETTERBLUR_X11)
         KDecoration3::KDecoration
         KF6::ConfigGui
         KWinX11::kwin
+        Qt6::DBus
     )
     target_compile_definitions(forceblur_x11 PRIVATE BETTERBLUR_X11)
     install(TARGETS forceblur_x11 DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin-x11/effects/plugins)
